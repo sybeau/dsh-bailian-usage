@@ -195,6 +195,7 @@ window.__ModuleLoader__.load({
           settingsUnconfigured: '未配置',
           settingsFromEnv: '来自环境变量',
           settingsNameLabel: '账号名',
+          settingsNameHint: '点这里改账号名，回车保存',
           settingsSaveName: '保存名称',
           settingsAccountsTitle: '账号',
           settingsAddAccount: '添加账号',
@@ -292,6 +293,7 @@ window.__ModuleLoader__.load({
           settingsUnconfigured: 'not configured',
           settingsFromEnv: 'from the environment',
           settingsNameLabel: 'Account name',
+          settingsNameHint: 'Click to rename; press Enter to save',
           settingsSaveName: 'Save name',
           settingsAccountsTitle: 'Accounts',
           settingsAddAccount: 'Add account',
@@ -1526,8 +1528,7 @@ window.__ModuleLoader__.load({
       '.blu-head{display:flex;align-items:center;gap:10px}',
       '.blu-chip{flex:none;padding:1px 8px;border-radius:999px;font-size:11.5px;border:0.5px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}',
       '.blu-chip[data-ok="true"]{color:var(--dsw-alias-state-success-primary);border-color:var(--dsw-alias-state-success-primary)}',
-      '.blu-name{flex:1 1 auto;min-width:0;font:inherit;font-weight:600;color:inherit;background:transparent;border:0;border-bottom:0.5px dashed transparent;padding:0 0 1px}',
-      '.blu-name:hover,.blu-name:focus{border-bottom-color:var(--dsw-alias-border-l2);outline:none}',
+      '.blu-name{flex:0 1 220px;min-width:120px;font-weight:600}',
       '.blu-field{display:flex;flex-direction:column;gap:4px}',
       '.blu-field span{color:var(--dsw-alias-label-tertiary);font-size:12px}',
       '.blu-input{font:inherit;color:inherit;min-width:0;padding:6px 10px;border-radius:8px;border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,transparent)}',
@@ -1840,10 +1841,19 @@ window.__ModuleLoader__.load({
         return h('section', { className: 'blu-card', key: 'account:' + row.id },
           h('div', { className: 'blu-head' },
             h('input', {
-              className: 'blu-name',
+              className: 'blu-input blu-name',
               value: String(draft.name || ''),
+              placeholder: TEXT.settingsNameLabel,
+              title: TEXT.settingsNameHint,
               'aria-label': TEXT.settingsNameLabel,
               onChange: (event) => { setDraft(row.id, 'name', event.target.value) },
+              // Enter commits the rename, so the obvious "type and hit Enter"
+              // works; the button stays for mouse users.
+              onKeyDown: (event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                if (renamed) saveName(row)
+              },
             }),
             renamed
               ? h('button', {
@@ -1920,28 +1930,15 @@ window.__ModuleLoader__.load({
 
       function renderAliasCard() {
         return h('section', { className: 'blu-card', key: 'aliases' },
-          h('div', { className: 'blu-head' }, h('strong', null, TEXT.settingsAliasTitle)),
+          h('div', { className: 'blu-head' },
+            h('strong', null, TEXT.settingsAliasTitle),
+            h('span', { className: 'blu-hint' }, keyRows.length === 0 ? '' : String(keyRows.length)),
+          ),
           h('p', { className: 'blu-intro' }, TEXT.settingsAliasIntro),
-          keys.phase === 'loading' ? h('p', { className: 'blu-hint' }, TEXT.settingsAliasScanning) : null,
-          keys.phase === 'ready' && keyRows.length === 0
-            ? h('p', { className: 'blu-hint' }, TEXT.settingsAliasEmpty)
-            : null,
-          keys.phase === 'failed'
-            ? h('p', { className: 'blu-note', 'data-kind': 'error' }, TEXT.settingsAliasFailed + keys.error)
-            : null,
-          keyRows.map((row) => h('div', { className: 'blu-alias', key: 'alias:' + row.id },
-            h('code', null, '#' + row.id),
-            h('input', {
-              className: 'blu-input',
-              value: String(aliases[row.id] || ''),
-              placeholder: row.amount === null ? '' : String(money(row.amount, 'CNY') || ''),
-              onChange: (event) => {
-                const value = event.target.value
-                setAliases((previous) => ({ ...previous, [row.id]: value }))
-              },
-            }),
-          )),
-          h('div', { className: 'blu-actions' },
+          // The actions sit above the list on purpose: typing a name on the last
+          // row must not mean scrolling to the bottom to save, and after a save
+          // (which reloads the plugin) the page is already where the buttons are.
+          h('div', { className: 'blu-actions', key: 'alias-actions' },
             h('input', {
               className: 'blu-input',
               value: manual,
@@ -1981,6 +1978,25 @@ window.__ModuleLoader__.load({
               onClick: () => { saveAliases() },
             }, TEXT.settingsAliasSave),
           ),
+          keys.phase === 'loading' ? h('p', { className: 'blu-hint' }, TEXT.settingsAliasScanning) : null,
+          keys.phase === 'ready' && keyRows.length === 0
+            ? h('p', { className: 'blu-hint' }, TEXT.settingsAliasEmpty)
+            : null,
+          keys.phase === 'failed'
+            ? h('p', { className: 'blu-note', 'data-kind': 'error' }, TEXT.settingsAliasFailed + keys.error)
+            : null,
+          keyRows.map((row) => h('div', { className: 'blu-alias', key: 'alias:' + row.id },
+            h('code', null, '#' + row.id),
+            h('input', {
+              className: 'blu-input',
+              value: String(aliases[row.id] || ''),
+              placeholder: row.amount === null ? '' : String(money(row.amount, 'CNY') || ''),
+              onChange: (event) => {
+                const value = event.target.value
+                setAliases((previous) => ({ ...previous, [row.id]: value }))
+              },
+            }),
+          )),
           editable ? null : h('p', { className: 'blu-hint' }, TEXT.settingsNoEditor),
         )
       }
