@@ -215,7 +215,9 @@ window.__ModuleLoader__.load({
           settingsOpenRam: '去创建 AccessKey',
           settingsAliasTitle: 'API Key 显示名',
           settingsAliasIntro: '这里改的名字会显示在明细面板的「按 API Key」里；账单里出现过的 Key 会自动列出来。',
-          settingsAliasEmpty: '还没读到账单里的 Key。填好账单密钥后刷新，或在下面手动添加 Key ID。',
+          settingsAliasEmpty: '近 7 天账单里还没有 Key——没用过模型就不会产生账单。可以点「重新扫描」，或直接手动添加 Key ID。',
+          settingsAliasFailed: '读取 Key 列表失败：',
+          settingsAliasRescan: '重新扫描',
           settingsAliasScanning: '正在读近 7 天账单，找出现过的 API Key…',
           settingsAliasManual: '手动添加 Key ID',
           settingsAliasAdd: '添加',
@@ -310,7 +312,9 @@ window.__ModuleLoader__.load({
           settingsOpenRam: 'Create an AccessKey',
           settingsAliasTitle: 'API key display names',
           settingsAliasIntro: 'These names appear under "By API key" in the detail panel; keys found in the bills are listed for you.',
-          settingsAliasEmpty: 'No key found in the bills yet. Save a working AccessKey and refresh, or add a key id below.',
+          settingsAliasEmpty: 'No key in the last 7 days of bills — a bill only exists after the model has been used. Press "Rescan", or add an id by hand.',
+          settingsAliasFailed: 'Could not read the key list: ',
+          settingsAliasRescan: 'Rescan',
           settingsAliasScanning: 'Reading the last 7 days of bills to find API keys…',
           settingsAliasManual: 'Add a key id',
           settingsAliasAdd: 'Add',
@@ -1615,24 +1619,28 @@ window.__ModuleLoader__.load({
         load()
       }, [load])
 
-      // The key list costs one bill read per day, so it is read after the form
-      // is already usable rather than holding the whole page.
-      React.useEffect(() => {
-        let alive = true
-        settingsJson(SETTINGS_KEYS_API)
-          .then((data) => {
-            if (!alive) return
-            if (data.ok !== true) {
-              setKeys({ phase: 'failed', rows: [], error: String(data.error || '') })
-              return
-            }
-            setKeys({ phase: 'ready', rows: Array.isArray(data.keys) ? data.keys : [], error: '' })
-          })
-          .catch((error) => {
-            if (alive) setKeys({ phase: 'failed', rows: [], error: String((error && error.message) || error) })
-          })
-        return () => { alive = false }
+      // The key list costs one bill read per day, so it is read after the form is
+      // already usable rather than holding the whole page. `force` re-reads the
+      // bills instead of taking the Host's half-hour cache: opening this page is
+      // exactly the moment a user wants today's keys, not the ones from before
+      // they saved a pair.
+      const loadKeys = React.useCallback(async (force) => {
+        setKeys((previous) => ({ phase: 'loading', rows: previous.rows || [], error: '' }))
+        try {
+          const data = await settingsJson(SETTINGS_KEYS_API + (force ? '?force=1' : ''))
+          if (data.ok !== true) {
+            setKeys({ phase: 'failed', rows: [], error: String(data.error || '') })
+            return
+          }
+          setKeys({ phase: 'ready', rows: Array.isArray(data.keys) ? data.keys : [], error: '' })
+        } catch (error) {
+          setKeys({ phase: 'failed', rows: [], error: String((error && error.message) || error) })
+        }
       }, [])
+
+      React.useEffect(() => {
+        loadKeys(true)
+      }, [loadKeys])
 
       /**
        * A saved name or alias rewrites the plugin's own configuration, which
@@ -1675,6 +1683,9 @@ window.__ModuleLoader__.load({
           })
           requestBalanceRefresh()
           await load()
+          // The new pair may already have bills behind it; the key list is the
+          // one thing that must not wait for the next open.
+          await loadKeys(true)
         } catch (error) {
           setNote({ kind: 'error', text: String((error && error.message) || error) })
         } finally {
@@ -1694,6 +1705,9 @@ window.__ModuleLoader__.load({
           forget.current[row.id] = true
           requestBalanceRefresh()
           await load()
+          // The new pair may already have bills behind it; the key list is the
+          // one thing that must not wait for the next open.
+          await loadKeys(true)
         } catch (error) {
           setNote({ kind: 'error', text: String((error && error.message) || error) })
         } finally {
@@ -1752,6 +1766,7 @@ window.__ModuleLoader__.load({
           }
           setNote({ kind: 'ok', text: TEXT.settingsAdded })
           await reloadAfterRestart()
+          await loadKeys(true)
         } catch (error) {
           setNote({ kind: 'error', text: String((error && error.message) || error) })
         } finally {
@@ -1776,6 +1791,7 @@ window.__ModuleLoader__.load({
           setNote({ kind: 'ok', text: TEXT.settingsRemoved })
           requestBalanceRefresh()
           await reloadAfterRestart()
+          await loadKeys(true)
         } catch (error) {
           setNote({ kind: 'error', text: String((error && error.message) || error) })
         } finally {
@@ -1910,6 +1926,9 @@ window.__ModuleLoader__.load({
           keys.phase === 'ready' && keyRows.length === 0
             ? h('p', { className: 'blu-hint' }, TEXT.settingsAliasEmpty)
             : null,
+          keys.phase === 'failed'
+            ? h('p', { className: 'blu-note', 'data-kind': 'error' }, TEXT.settingsAliasFailed + keys.error)
+            : null,
           keyRows.map((row) => h('div', { className: 'blu-alias', key: 'alias:' + row.id },
             h('code', null, '#' + row.id),
             h('input', {
@@ -1948,6 +1967,12 @@ window.__ModuleLoader__.load({
                 setManual('')
               },
             }, TEXT.settingsAliasAdd),
+            h('button', {
+              type: 'button',
+              className: 'blu-btn',
+              disabled: busy !== '',
+              onClick: () => { loadKeys(true) },
+            }, TEXT.settingsAliasRescan),
             h('button', {
               type: 'button',
               className: 'blu-btn',

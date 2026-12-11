@@ -44,7 +44,7 @@ ME · ¥238.90  ⟳
 - **增删账号**：账号列表上方「添加账号」→ 新增一张卡（自动分配新的引用名），填好密钥保存即可；卡片右上「移除账号」点两次才生效（第一次变「确认移除？」，删账号会重载插件，所以不给一键误删）
 - 至少保留一个账号；删账号只删配置行，**已存的密钥不会自动删**——想彻底清掉先点「清除」
 - 账号名（`ME` / `SG` 之类）点标题就能改，改完标题旁出现「保存名称」，点它才生效（改名会重载插件，所以不自动保存）
-- 「API Key 显示名」会自动列出**近 7 天账单里出现过的 Key ID**，填个名字保存，明细面板的「按 API Key」就显示这个名字；账单里还没出现过的 Key 可以手动加 ID
+- 「API Key 显示名」会自动列出**近 7 天账单里出现过的 Key ID**，填个名字保存，明细面板的「按 API Key」就显示这个名字；账单里还没出现过的 Key 可以手动加 ID，点「重新扫描」可随时强制重读账单（不用等 30 分钟缓存）
 
 > 模型用的百炼 API Key（`sk-ws-…`）**不在这里填**：那是模型线路，到「设置 → 模型」里加一条线路即可。这里只填查账单的只读 `LTAI` Key。
 
@@ -156,7 +156,9 @@ refs:
 阿里云账单里的 `InstanceID` 形如 `<API Key ID>;<工作空间>;<模型>;<计费项>[;<调用方式>]`，
 所以同一个接口就能拆出「哪个 Key 花的钱」。默认显示 `#1000001` 这样的 ID。
 
-**推荐在设置页改**：「设置 → 百炼用量 → API Key 显示名」会自动列出近 7 天账单里出现过的 Key ID，填名字保存即可。
+**推荐在设置页改**：「设置 → 百炼用量 → API Key 显示名」会自动列出近 7 天账单里出现过的 Key ID，填名字保存即可；「重新扫描」强制重读，不用等半小时缓存。
+
+> 列表是空的？**只有用过模型才会产生账单**，新装的账号 7 天内没调用过就不会有 Key。用一次模型、点「重新扫描」就会出来；也可以直接手填 Key ID。
 
 也可以写在配置里：
 
@@ -259,7 +261,7 @@ DSH → 插件 → 添加插件 → 粘贴 https://github.com/sybeau/dsh-bailian
 | `GET /plugin/aliyun-balance/detail?date=YYYY-MM-DD` | 明细 | `QueryInstanceBill`（当天） | 30 分钟 |
 | `GET /plugin/aliyun-balance/settings` | 设置页读状态 | 凭据服务 `describe()`（只回掩码） | 不缓存 |
 | `POST /plugin/aliyun-balance/settings` | 设置页写入 | 先 `QueryAccountBalance` 验证，再写凭据/配置 | 不缓存 |
-| `GET /plugin/aliyun-balance/settings/keys` | 近 7 天出现过的 Key ID | `QueryInstanceBill`（逐日，4 路并发） | 30 分钟 |
+| `GET /plugin/aliyun-balance/settings/keys` | 近 7 天出现过的 Key ID（`?force=1` 跳过缓存，`?days=N` 改窗口） | `QueryInstanceBill`（逐日，4 路并发） | 30 分钟（未配置密钥时**不缓存**） |
 
 - 用量金额取 `PretaxGrossAmount`（当天消耗原价），同时返回 `DeductedByCoupons`（券抵扣）
 - **10 天 = 10 次账单调用**：`Granularity: DAILY` 强制要求 `BillingDate`，接口没有范围查询；Host 用 4 路并发把它压到 1 秒内（串行约 3.7 秒）

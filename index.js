@@ -739,11 +739,12 @@ export function apply(ctx, config) {
    * Which API Key ids the last few days of bills mention, so the page can offer
    * them for renaming instead of asking the user to copy an id by hand.
    * @param days - window length, already clamped by the caller.
+   * @param force - ignore a cached answer and re-read the bills.
    * @returns `[{ id, amount, accountIds }]`, largest first.
    */
-  async function keyScan(days) {
+  async function keyScan(days, force) {
     const now = Date.now()
-    if (keyScanCache !== null && keyScanCache.days === days && now - keyScanCache.at < KEY_SCAN_TTL_MS) {
+    if (!force && keyScanCache !== null && keyScanCache.days === days && now - keyScanCache.at < KEY_SCAN_TTL_MS) {
       return keyScanCache.payload
     }
     const tasks = []
@@ -751,6 +752,8 @@ export function apply(ctx, config) {
       for (const date of lastDays(days)) tasks.push({ account, date })
     }
     const found = new Map()
+    /** How many accounts actually had a usable pair; zero means "cannot answer yet". */
+    let scanned = 0
     let next = 0
     const worker = async () => {
       for (;;) {
@@ -761,6 +764,7 @@ export function apply(ctx, config) {
         // a convenience, so a partial answer still beats an error.
         const creds = await readCredentials(task.account).catch(() => undefined)
         if (creds === undefined) continue
+        scanned += 1
         try {
           const detail = await fetchDayDetail(creds, task.date, {})
           for (const row of detail.byKey) {
@@ -778,7 +782,10 @@ export function apply(ctx, config) {
     const payload = [...found.values()]
       .map((hit) => ({ id: hit.id, amount: Math.round(hit.amount * 100) / 100, accountIds: [...hit.accountIds] }))
       .sort((a, b) => b.amount - a.amount)
-    keyScanCache = { at: now, days, payload }
+    // An empty scan in which no account had a pair is not an answer: caching it
+    // would show "no keys" for half an hour to someone who saved their keys a
+    // second later.
+    if (scanned > 0) keyScanCache = { at: now, days, payload }
     return payload
   }
 
@@ -972,7 +979,10 @@ export function apply(ctx, config) {
     const days = Number.isFinite(requested) && requested > 0
       ? Math.min(Math.trunc(requested), KEY_SCAN_MAX_DAYS)
       : KEY_SCAN_DAYS
-    const readKeys = () => keyScan(days).then((keys) => ({ ok: true, keys }))
+    // `force=1` re-reads the bills instead of serving the half-hour cache: the
+    // page asks for it on open, so a key that starts spending shows up at once.
+    const force = url.searchParams.get('force') === '1'
+    const readKeys = () => keyScan(days, force).then((keys) => ({ ok: true, keys, days, forced: force }))
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       (keysPath ? readKeys() : settingsSnapshot())

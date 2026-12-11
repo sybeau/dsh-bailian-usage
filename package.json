@@ -1,6 +1,6 @@
 {
   "name": "dsh-bailian-usage",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": false,
   "type": "module",
   "description": "阿里云百炼用量与余额挂件：输入框下方显示代金券余额，设置页里自己填 AccessKey、改 API Key 显示名，悬停看多账号余额，点击看近 10 天用量与当天明细；另在模型选择器里按 DeepSeek V4.1 Flash 为基准标出每个模型的价格倍数。",
