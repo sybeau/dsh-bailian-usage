@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "title": "Bailian usage, balance & model prices",
+    "description": "Shows the Aliyun Bailian coupon balance under the composer for one or more accounts (such as ME / SG): hover to compare balances, click for the last ten days, and open a day for its API-key, model, and billing-item split. Nothing needs editing after installation — paste your own read-only AccessKey in Settings → Bailian usage, where the keys found in the bills can also be given display names. The composer's model picker labels every model with its price multiple against DeepSeek V4.1 Flash (such as ×19), so an expensive model is visible at a glance. Secrets go into the DSH credential store, never into configuration or a response.",
+    "detail": "docs/DETAIL.md"
+  },
+  "pill": {
+    "label": "Aliyun",
+    "loading": "Aliyun …",
+    "unconfigured": "Aliyun not configured",
+    "failed": "Aliyun unavailable"
+  }
+}

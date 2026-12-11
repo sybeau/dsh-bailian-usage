@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+lib/*.map
+
+# 打包产物（发布时用 npm pack 生成，不进仓库）
+*.zip
+*.tgz
+
+# 日志
+*.log
+npm-debug.log*
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 本地临时文件
+*.tmp
+*.bak
+*.bak-*

@@ -1,0 +1,52 @@
+{
+  "name": "dsh-bailian-usage",
+  "version": "0.3.0",
+  "private": false,
+  "type": "module",
+  "description": "阿里云百炼用量与余额挂件：输入框下方显示代金券余额，设置页里自己填 AccessKey、改 API Key 显示名，悬停看多账号余额，点击看近 10 天用量与当天明细；另在模型选择器里按 DeepSeek V4.1 Flash 为基准标出每个模型的价格倍数。",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "aliyun",
+    "bailian",
+    "coupon",
+    "balance",
+    "usage",
+    "model-pricing"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sybeau/dsh-bailian-usage.git"
+  },
+  "homepage": "https://github.com/sybeau/dsh-bailian-usage#readme",
+  "bugs": {
+    "url": "https://github.com/sybeau/dsh-bailian-usage/issues"
+  },
+  "icon": "./icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}
