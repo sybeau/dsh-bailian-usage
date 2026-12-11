@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "title": { "en": "sybeau's DSH plugins", "zh": "sybeau 的 DSH 插件" },
+  "description": {
+    "en": "Personal DeepSeek Harness plugins maintained by sybeau.",
+    "zh": "sybeau 自己维护的 DeepSeek Harness 插件。"
+  },
+  "metadata": {
+    "categories": {
+      "usage": { "title": { "en": "Usage & billing", "zh": "用量与账单" } },
+      "model": { "title": { "en": "Model tooling", "zh": "模型工具" } }
+    },
+    "labels": {
+      "aliyun": { "title": { "en": "Aliyun", "zh": "阿里云" } },
+      "bailian": { "title": { "en": "Bailian", "zh": "百炼" } }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-bailian-usage",
+      "title": {
+        "en": "Bailian usage, balance & model prices",
+        "zh": "百炼用量、余额与模型价格"
+      },
+      "description": {
+        "en": "Coupon balance under the composer, a ten-day usage chart with per-day API-key/model/billing-item detail, and price-multiple labels in the model picker. Configure it in Settings → Bailian usage: paste a read-only Aliyun AccessKey, no YAML editing.",
+        "zh": "输入框下方显示百炼代金券余额，近 10 天用量图可点开看当天按 API Key / 模型 / 计费项拆分的明细；模型选择器里按 DeepSeek V4.1 Flash 标出价格倍数。装完在「设置 → 百炼用量」里填只读 AccessKey 即可，不用改 YAML。"
+      },
+      "icon": "./icon.svg",
+      "author": "sybeau",
+      "homepage": "https://github.com/sybeau/dsh-bailian-usage#readme",
+      "repository": { "url": "https://github.com/sybeau/dsh-bailian-usage" },
+      "metadata": {
+        "category": "usage",
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "dsh-plugin",
+          "aliyun",
+          "bailian",
+          "coupon",
+          "balance",
+          "usage",
+          "model-pricing"
+        ],
+        "labels": ["aliyun", "bailian"],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.3.3",
+          "publishTimestamp": 1796997593,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/sybeau/dsh-bailian-usage",
+            "commit": "d9921486dc57a9e2f2dfd256d888faa688ddb94d"
+          },
+          "engines": {}
+        }
+      ]
+    }
+  ]
+}
