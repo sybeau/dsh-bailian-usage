@@ -196,6 +196,14 @@ window.__ModuleLoader__.load({
           settingsFromEnv: '来自环境变量',
           settingsNameLabel: '账号名',
           settingsSaveName: '保存名称',
+          settingsAccountsTitle: '账号',
+          settingsAddAccount: '添加账号',
+          settingsRemoveAccount: '移除账号',
+          settingsRemoveConfirm: '确认移除？',
+          settingsAdded: '已添加，填好密钥后点「保存并验证」',
+          settingsRemoved: '账号已移除',
+          settingsLastAccount: '至少要保留一个账号。',
+          settingsNewNamePrefix: '账号',
           settingsIdLabel: 'AccessKey ID',
           settingsSecretLabel: 'AccessKey Secret',
           settingsSaveKeys: '保存并验证',
@@ -283,6 +291,14 @@ window.__ModuleLoader__.load({
           settingsFromEnv: 'from the environment',
           settingsNameLabel: 'Account name',
           settingsSaveName: 'Save name',
+          settingsAccountsTitle: 'Accounts',
+          settingsAddAccount: 'Add account',
+          settingsRemoveAccount: 'Remove account',
+          settingsRemoveConfirm: 'Remove?',
+          settingsAdded: 'Added — fill in its keys and save',
+          settingsRemoved: 'Account removed',
+          settingsLastAccount: 'Keep at least one account.',
+          settingsNewNamePrefix: 'Account',
           settingsIdLabel: 'AccessKey ID',
           settingsSecretLabel: 'AccessKey Secret',
           settingsSaveKeys: 'Save and verify',
@@ -1516,6 +1532,10 @@ window.__ModuleLoader__.load({
       '.blu-btn{font:inherit;padding:5px 14px;border-radius:8px;cursor:pointer;border:0.5px solid var(--dsw-alias-border-l2);background:transparent;color:inherit}',
       '.blu-btn[data-primary="true"]{border-color:transparent;background:var(--dsw-alias-button-primary-fill,#0071e3);color:var(--dsw-alias-label-on-color,#fff)}',
       '.blu-btn:disabled{opacity:.5;cursor:default}',
+      '.blu-btn[data-danger="true"]{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}',
+      '.blu-toolbar{display:flex;align-items:center;gap:8px;margin-top:2px}',
+      '.blu-toolbar>strong{font-size:13px}',
+      '.blu-toolbar>.blu-btn{margin-left:auto}',
       '.blu-hint{color:var(--dsw-alias-label-tertiary);font-size:12px}',
       '.blu-note{font-size:12.5px;color:var(--dsw-alias-state-success-primary)}',
       '.blu-note[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}',
@@ -1553,6 +1573,8 @@ window.__ModuleLoader__.load({
       const [drafts, setDrafts] = React.useState({})
       const [aliases, setAliases] = React.useState({})
       const [manual, setManual] = React.useState('')
+      /** Account id whose remove button is waiting for the confirming second click. */
+      const [confirmRemove, setConfirmRemove] = React.useState('')
       const [busy, setBusy] = React.useState('')
       const [note, setNote] = React.useState({ kind: '', text: '' })
       /** Accounts whose typed secret must be dropped on the next reload. */
@@ -1716,6 +1738,51 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const addAccount = async () => {
+        setBusy('add')
+        setConfirmRemove('')
+        setNote({ kind: '', text: '' })
+        try {
+          const current = snapshot.data === null ? [] : (snapshot.data.accounts || [])
+          const name = TEXT.settingsNewNamePrefix + ' ' + String(current.length + 1)
+          const data = await postSettings({ action: 'add-account', name })
+          if (data.ok !== true) {
+            setNote({ kind: 'error', text: String(data.error || TEXT.failed) })
+            return
+          }
+          setNote({ kind: 'ok', text: TEXT.settingsAdded })
+          await reloadAfterRestart()
+        } catch (error) {
+          setNote({ kind: 'error', text: String((error && error.message) || error) })
+        } finally {
+          setBusy('')
+        }
+      }
+
+      const removeAccount = async (row) => {
+        if (accounts.length <= 1) {
+          setNote({ kind: 'error', text: TEXT.settingsLastAccount })
+          return
+        }
+        setBusy('remove:' + row.id)
+        setNote({ kind: '', text: '' })
+        try {
+          const data = await postSettings({ action: 'remove-account', accountId: row.id })
+          if (data.ok !== true) {
+            setNote({ kind: 'error', text: String(data.error || TEXT.failed) })
+            return
+          }
+          setConfirmRemove('')
+          setNote({ kind: 'ok', text: TEXT.settingsRemoved })
+          requestBalanceRefresh()
+          await reloadAfterRestart()
+        } catch (error) {
+          setNote({ kind: 'error', text: String((error && error.message) || error) })
+        } finally {
+          setBusy('')
+        }
+      }
+
       const data = snapshot.data
       const accounts = data === null ? [] : (data.accounts || [])
       const editable = data === null ? true : data.editable !== false
@@ -1772,6 +1839,21 @@ window.__ModuleLoader__.load({
               : null,
             h('span', { className: 'blu-chip', 'data-ok': saved ? 'true' : 'false' },
               saved ? TEXT.settingsConfigured : TEXT.settingsUnconfigured),
+            h('button', {
+              type: 'button',
+              className: 'blu-btn',
+              'data-danger': confirmRemove === row.id ? 'true' : undefined,
+              disabled: busy !== '' || !editable || accounts.length <= 1,
+              title: accounts.length <= 1 ? TEXT.settingsLastAccount : undefined,
+              onClick: () => {
+                // Removing a row reloads the plugin, so it takes two clicks.
+                if (confirmRemove !== row.id) {
+                  setConfirmRemove(row.id)
+                  return
+                }
+                removeAccount(row)
+              },
+            }, confirmRemove === row.id ? TEXT.settingsRemoveConfirm : TEXT.settingsRemoveAccount),
           ),
           h('label', { className: 'blu-field' },
             h('span', null, TEXT.settingsIdLabel),
@@ -1894,6 +1976,16 @@ window.__ModuleLoader__.load({
             )
           : null,
         note.text === '' ? null : h('p', { className: 'blu-note', 'data-kind': note.kind || 'ok', key: 'note' }, note.text),
+        accounts.length === 0 ? null : h('div', { className: 'blu-toolbar', key: 'accounts-bar' },
+          h('strong', null, TEXT.settingsAccountsTitle),
+          h('span', { className: 'blu-hint' }, String(accounts.length)),
+          h('button', {
+            type: 'button',
+            className: 'blu-btn',
+            disabled: busy !== '' || !editable,
+            onClick: () => { addAccount() },
+          }, TEXT.settingsAddAccount),
+        ),
         accounts.map(renderAccountCard),
         renderAliasCard(),
         h('p', { className: 'blu-hint', key: 'models' }, TEXT.settingsModelHint),

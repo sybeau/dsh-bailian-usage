@@ -803,6 +803,48 @@ export function apply(ctx, config) {
     return String(value ?? '').trim().slice(0, max)
   }
 
+  /**
+   * The account rows a config write starts from. A profile with no `accounts`
+   * row still serves one implicit account, so the first write has to
+   * materialise that row or the edit would silently drop it.
+   * @param current - the plugin's raw config.
+   * @returns a mutable copy of the account list.
+   */
+  function materializeAccounts(current) {
+    if (Array.isArray(current.accounts) && current.accounts.length > 0) {
+      return current.accounts.map((entry) => ({ ...entry }))
+    }
+    return accounts.map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      accessKeyIdEnv: entry.idRef,
+      accessKeySecretEnv: entry.secretRef,
+    }))
+  }
+
+  /** An unused `account-N` id plus the two reference names it will store keys under. */
+  function freeAccountSlot(list) {
+    const usedIds = new Set(list.map((entry) => String(entry.id)))
+    const usedRefs = new Set()
+    for (const entry of list) {
+      usedRefs.add(String(entry.accessKeyIdEnv || ''))
+      usedRefs.add(String(entry.accessKeySecretEnv || ''))
+    }
+    for (let n = 1; n <= 99; n += 1) {
+      const id = 'account-' + String(n)
+      const idRef = 'ALIYUN_BSS_ACCOUNT_' + String(n) + '_ACCESS_KEY_ID'
+      const secretRef = 'ALIYUN_BSS_ACCOUNT_' + String(n) + '_ACCESS_KEY_SECRET'
+      if (usedIds.has(id) || usedRefs.has(idRef) || usedRefs.has(secretRef)) continue
+      return { id, idRef, secretRef }
+    }
+    const stamp = String(Date.now())
+    return {
+      id: 'account-' + stamp,
+      idRef: 'ALIYUN_BSS_ACCOUNT_' + stamp + '_ACCESS_KEY_ID',
+      secretRef: 'ALIYUN_BSS_ACCOUNT_' + stamp + '_ACCESS_KEY_SECRET',
+    }
+  }
+
   /** Apply one write posted by the settings page. */
   async function applySettingsAction(body) {
     const account = pickAccount(body.accountId)
@@ -848,16 +890,7 @@ export function apply(ctx, config) {
         const name = textField(body.name, 40)
         if (name === '') return { ok: false, error: '名称不能为空。' }
         return editOwnConfig((current) => {
-          // A profile with no `accounts` row still shows one implicit account;
-          // renaming it has to materialise that row, or the name is forgotten.
-          const list = Array.isArray(current.accounts) && current.accounts.length > 0
-            ? current.accounts.map((entry) => ({ ...entry }))
-            : accounts.map((entry) => ({
-              id: entry.id,
-              name: entry.name,
-              accessKeyIdEnv: entry.idRef,
-              accessKeySecretEnv: entry.secretRef,
-            }))
+          const list = materializeAccounts(current)
           const hit = list.find((entry) => String(entry.id) === account.id)
           if (hit === undefined) {
             list.push({
@@ -871,6 +904,44 @@ export function apply(ctx, config) {
           }
           return { ...current, accounts: list }
         })
+      }
+      case 'add-account': {
+        if (!configEditable()) {
+          return { ok: false, error: '这个 DSH 不能自动保存配置，请手动改 cordis.patch.yml。' }
+        }
+        // The row is created blank: its keys do not exist yet, so the page shows
+        // it as 未配置 and the pair is written to the two new reference names.
+        let created = null
+        const result = await editOwnConfig((current) => {
+          const list = materializeAccounts(current)
+          const slot = freeAccountSlot(list)
+          const name = textField(body.name, 40) || ('账号 ' + String(list.length + 1))
+          created = { id: slot.id, name, idRef: slot.idRef, secretRef: slot.secretRef }
+          list.push({
+            id: slot.id,
+            name,
+            accessKeyIdEnv: slot.idRef,
+            accessKeySecretEnv: slot.secretRef,
+          })
+          return { ...current, accounts: list }
+        })
+        if (result.ok !== true) return result
+        return { ...result, account: created }
+      }
+      case 'remove-account': {
+        if (accounts.length <= 1) return { ok: false, error: '至少要保留一个账号。' }
+        if (!configEditable()) {
+          return { ok: false, error: '这个 DSH 不能自动保存配置，请手动改 cordis.patch.yml。' }
+        }
+        // Only the row goes: a credential left behind by a mistake is a pair the
+        // user may still want for another account, and removing it is one click
+        // away in the same card ("清除") before removing the row.
+        const result = await editOwnConfig((current) => {
+          const list = materializeAccounts(current)
+          return { ...current, accounts: list.filter((entry) => String(entry.id) !== account.id) }
+        })
+        if (result.ok === true) clearAccountCaches(account.id)
+        return result
       }
       case 'save-aliases': {
         const raw = body.keyAliases !== null && typeof body.keyAliases === 'object' ? body.keyAliases : {}

@@ -22,6 +22,8 @@ Someone who installs this plugin does not own the machine's credential file, so 
 - **Account names and API-key display names are ordinary configuration.** They are saved through `ctx.configEditor.edit()` on the plugin's own profile entry, which keeps the rest of the patch intact and pins only this row. Editing an ordinary field restarts the plugin, so the page waits for its routes to come back before refreshing.
 - **The key list is discovered, not typed.** `GET /plugin/aliyun-balance/settings/keys` reads the last seven days of bills (`QueryInstanceBill`, four at a time, cached for thirty minutes) and returns every API Key id that appears, largest spend first; those are the ids the "按 API Key" breakdown shows. A key id that no bill mentions yet can still be added by hand.
 - **Nothing is required if you already have a pair.** A pair stored in `.credentials.yaml`, or supplied by the environment, appears as configured; the page only offers to replace or clear it.
+- **Accounts are added and removed on the same page.** "添加账号" appends a row with a fresh `account-N` id and its own two reference names, so a new wallet needs only its keys typed in. "移除账号" takes two clicks (the second one confirms) because removing a row rewrites configuration and reloads the plugin; the last remaining account cannot be removed, and removing a row deliberately leaves its stored credentials alone — "清除" in the same card is the explicit way to delete those.
+- **Where the two keys come from.** The README's "怎么申请密钥（含权限）" section walks through both: the Bailian `sk-ws-` key for models, and a read-only RAM `LTAI` user holding `AliyunBSSReadOnlyAccess` for the four billing queries this plugin makes.
 
 ## Model price ratio labels
 
